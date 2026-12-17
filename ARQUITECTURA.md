@@ -2,7 +2,10 @@
 
 ```mermaid
 flowchart TB
-    Usuario["Cliente HTTP"] -->|"8080"| Nginx["Nginx"]
+    Consola["Consola web :8083"] -->|"8080"| Nginx
+    Consola -->|"8081"| REST
+    Consola -->|"8082"| SOAP
+    Usuario["Cliente HTTP / Postman"] -->|"8080"| Nginx["Nginx"]
     Nginx --> C1["Clientes 1"]
     Nginx --> C2["Clientes 2"]
     Nginx --> C3["Clientes 3"]

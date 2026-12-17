@@ -1,0 +1,1375 @@
+{
+  "info": {
+    "_postman_id": "f92fd9ba-462b-4769-89e7-896d81d80b7d",
+    "name": "Claro - APIs REST y SOAP",
+    "description": "Pruebas de la API de clientes (CRUD, validaciones, integraciones), la API de planes y el servicio SOAP de productos. Ejecute las carpetas en orden con el Collection Runner o con Newman. Payloads detallados en docs/PAYLOADS.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Clientes - CRUD (en orden)",
+      "description": "Flujo completo; cada paso usa el id guardado por el anterior.",
+      "item": [
+        {
+          "name": "1. Crear cliente (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"  Ana Pérez \",\n  \"email\": \"{{email}}\",\n  \"pais\": \"do\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Crea un cliente con correo único. Guarda el id en la variable `clienteId` para los pasos siguientes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 201\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Devuelve id numérico\", () => pm.expect(b.id).to.be.a(\"number\"));",
+                  "pm.test(\"Normaliza nombre, correo y país\", () => {",
+                  "  pm.expect(b.nombre).to.eql(\"Ana Pérez\");",
+                  "  pm.expect(b.email).to.eql(pm.collectionVariables.get(\"email\").toLowerCase());",
+                  "  pm.expect(b.pais).to.eql(\"DO\");",
+                  "});",
+                  "pm.test(\"Header Location apunta al recurso\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(`/api/clientes/${b.id}`));",
+                  "pm.collectionVariables.set(\"clienteId\", b.id);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Correo único por ejecución para que la colección pueda repetirse",
+                  "pm.collectionVariables.set(\"email\", `qa.${Date.now()}@example.com`);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Listar clientes (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/clientes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Contiene el cliente creado\", () => {",
+                  "  const id = Number(pm.collectionVariables.get(\"clienteId\"));",
+                  "  pm.expect(pm.response.json().map(c => c.id)).to.include(id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Obtener cliente por id (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/clientes/{{clienteId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Id coincide\", () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"clienteId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Correo duplicado (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Otra persona\",\n  \"email\": \"{{email}}\",\n  \"pais\": \"DO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(409);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"El correo ya est\\u00e1 registrado\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Actualizar cliente (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes/{{clienteId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana P. Pérez\",\n  \"email\": \"{{email}}\",\n  \"pais\": \"US\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Datos actualizados\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.nombre).to.eql(\"Ana P. Pérez\");",
+                  "  pm.expect(b.pais).to.eql(\"US\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Eliminar cliente (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{clientesUrl}}/api/clientes/{{clienteId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Sin cuerpo\", () => pm.expect(pm.response.text()).to.be.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Obtener eliminado (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/clientes/{{clienteId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(404);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Cliente no encontrado\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Eliminar de nuevo (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{clientesUrl}}/api/clientes/{{clienteId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(404);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Cliente no encontrado\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Clientes - validaciones",
+      "description": "Casos negativos que deben responder 4xx sin crear registros.",
+      "item": [
+        {
+          "name": "Nombre vacío",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"\",\n  \"email\": \"vacio@example.com\",\n  \"pais\": \"DO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(400);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Nombre, correo v\\u00e1lido y c\\u00f3digo de pa\\u00eds ISO de dos letras son obligatorios\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nombre de más de 100 caracteres",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\",\n  \"email\": \"largo@example.com\",\n  \"pais\": \"DO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(400);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Nombre, correo v\\u00e1lido y c\\u00f3digo de pa\\u00eds ISO de dos letras son obligatorios\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Correo sin @",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana\",\n  \"email\": \"ana.example.com\",\n  \"pais\": \"DO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(400);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Nombre, correo v\\u00e1lido y c\\u00f3digo de pa\\u00eds ISO de dos letras son obligatorios\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Correo sin dominio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana\",\n  \"email\": \"ana@example\",\n  \"pais\": \"DO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(400);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Nombre, correo v\\u00e1lido y c\\u00f3digo de pa\\u00eds ISO de dos letras son obligatorios\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "País de 3 letras",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana\",\n  \"email\": \"ana3@example.com\",\n  \"pais\": \"DOM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(400);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Nombre, correo v\\u00e1lido y c\\u00f3digo de pa\\u00eds ISO de dos letras son obligatorios\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "País numérico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana\",\n  \"email\": \"ana4@example.com\",\n  \"pais\": \"12\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(400);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Nombre, correo v\\u00e1lido y c\\u00f3digo de pa\\u00eds ISO de dos letras son obligatorios\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Falta el país",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana\",\n  \"email\": \"ana5@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(400);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Nombre, correo v\\u00e1lido y c\\u00f3digo de pa\\u00eds ISO de dos letras son obligatorios\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cuerpo vacío {}",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(400);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Nombre, correo v\\u00e1lido y c\\u00f3digo de pa\\u00eds ISO de dos letras son obligatorios\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "JSON mal formado (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nombre\":\"Ana\",",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Jackson rechaza el cuerpo antes de llegar al servicio; la respuesta es texto plano, no JSON."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Campo desconocido (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana\",\n  \"email\": \"ana6@example.com\",\n  \"pais\": \"DO\",\n  \"telefono\": \"8095550000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Content-Type text/plain (415)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "nombre=Ana",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(415);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Id no numérico (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/clientes/abc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(404);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar inexistente (404)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/clientes/999999",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Nadie\",\n  \"email\": \"nadie@example.com\",\n  \"pais\": \"DO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(404);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Cliente no encontrado\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Clientes - integraciones REST y SOAP",
+      "description": "Requiere los servicios planes y productos en ejecución.",
+      "item": [
+        {
+          "name": "Planes vía clientes (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/integraciones/planes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Lista de planes con precio\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.be.an(\"array\").that.is.not.empty;",
+                  "  pm.expect(b[0]).to.have.all.keys(\"id\", \"nombre\", \"precioMensual\", \"moneda\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Producto 1 vía clientes (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/integraciones/productos/1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Producto mapeado de SOAP a JSON\", () => pm.expect(pm.response.json()).to.eql({ id: \"1\", nombre: \"Internet hogar\" }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Producto 2 vía clientes (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/integraciones/productos/2"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Nombre\", () => pm.expect(pm.response.json().nombre).to.eql(\"Telefonía móvil\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Producto inexistente vía clientes (502)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/integraciones/productos/99",
+            "description": "El proveedor SOAP responde con Fault (HTTP 500); la API de clientes lo traduce a 502."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 502\", () => pm.response.to.have.status(502));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(502);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Proveedor externo respondi\\u00f3 con error\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Producto id 0 (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/integraciones/productos/0"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(400);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"El id debe ser positivo\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Planes (REST directo)",
+      "description": "Proveedor REST simulado, puerto 8081.",
+      "item": [
+        {
+          "name": "Listar planes (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{planesUrl}}/api/planes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Dos planes en DOP\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.lengthOf(2);",
+                  "  b.forEach(p => pm.expect(p.moneda).to.eql(\"DOP\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener plan 1 (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{planesUrl}}/api/planes/1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Plan Esencial\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.nombre).to.eql(\"Esencial\");",
+                  "  pm.expect(b.precioMensual).to.eql(999);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Plan inexistente (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{planesUrl}}/api/planes/99"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(404);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"Plan no encontrado\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Plan id 0 (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{planesUrl}}/api/planes/0"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error JSON con status y mensaje\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.status).to.eql(400);",
+                  "  pm.expect(b.error).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(b.error).to.eql(\"El id debe ser positivo\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Productos (SOAP directo)",
+      "description": "Proveedor SOAP 1.1 simulado, puerto 8082. Para pruebas SOAP más completas use el proyecto SoapUI.",
+      "item": [
+        {
+          "name": "WSDL (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{productosUrl}}/soap/productos?wsdl"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Es un WSDL\", () => pm.expect(pm.response.text()).to.include(\"ProductosService\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetProduct id 1 (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"urn:claro:productos/GetProduct\""
+              }
+            ],
+            "url": "{{productosUrl}}/soap/productos",
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n    <GetProduct xmlns=\"urn:claro:productos\">\n      <id>1</id>\n    </GetProduct>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Contiene <nombre>Internet hogar</nombre>\", () => pm.expect(pm.response.text()).to.include(\"<nombre>Internet hogar</nombre>\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetProduct id 2 (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"urn:claro:productos/GetProduct\""
+              }
+            ],
+            "url": "{{productosUrl}}/soap/productos",
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n    <GetProduct xmlns=\"urn:claro:productos\">\n      <id>2</id>\n    </GetProduct>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Contiene <nombre>Telefonía móvil</nombre>\", () => pm.expect(pm.response.text()).to.include(\"<nombre>Telefon\\u00eda m\\u00f3vil</nombre>\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetProduct inexistente (Fault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"urn:claro:productos/GetProduct\""
+              }
+            ],
+            "url": "{{productosUrl}}/soap/productos",
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n    <GetProduct xmlns=\"urn:claro:productos\">\n      <id>99</id>\n    </GetProduct>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Contiene Producto no encontrado\", () => pm.expect(pm.response.text()).to.include(\"Producto no encontrado\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetProduct id no numérico (Fault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"urn:claro:productos/GetProduct\""
+              }
+            ],
+            "url": "{{productosUrl}}/soap/productos",
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n    <GetProduct xmlns=\"urn:claro:productos\">\n      <id>abc</id>\n    </GetProduct>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Contiene Solicitud SOAP inválida\", () => pm.expect(pm.response.text()).to.include(\"Solicitud SOAP inv\\u00e1lida\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sobre sin GetProduct (Fault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"urn:claro:productos/GetProduct\""
+              }
+            ],
+            "url": "{{productosUrl}}/soap/productos",
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body/>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Contiene Solicitud SOAP inválida\", () => pm.expect(pm.response.text()).to.include(\"Solicitud SOAP inv\\u00e1lida\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetProduct sin namespace (Fault)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"urn:claro:productos/GetProduct\""
+              }
+            ],
+            "url": "{{productosUrl}}/soap/productos",
+            "body": {
+              "mode": "raw",
+              "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n    <GetProduct>\n      <id>1</id>\n    </GetProduct>\n  </soap:Body>\n</soap:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Contiene Solicitud SOAP inválida\", () => pm.expect(pm.response.text()).to.include(\"Solicitud SOAP inv\\u00e1lida\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET sin ?wsdl (405)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{productosUrl}}/soap/productos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 405\", () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Salud, métricas y contratos",
+      "description": "",
+      "item": [
+        {
+          "name": "Liveness (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/health/live"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Readiness (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/health/ready"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Métricas Prometheus",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/metrics"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Formato Prometheus\", () => pm.expect(pm.response.text()).to.include(\"app_http_requests_total\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OpenAPI clientes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/openapi.yaml"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OpenAPI planes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{planesUrl}}/openapi.yaml"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Liveness productos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{productosUrl}}/health/live"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "clienteId",
+      "value": ""
+    },
+    {
+      "key": "email",
+      "value": "qa@example.com"
+    }
+  ]
+}
