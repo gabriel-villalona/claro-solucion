@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info:
+  title: API de Planes
+  version: 1.0.0
+servers:
+- url: http://localhost:8081
+paths:
+  /api/planes:
+    get:
+      summary: Lista de planes
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    nombre:
+                      type: string
+                    precioMensual:
+                      type: number
+                    moneda:
+                      type: string

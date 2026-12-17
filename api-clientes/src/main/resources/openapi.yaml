@@ -1,0 +1,158 @@
+openapi: 3.0.3
+info:
+  title: API de Clientes
+  version: 1.0.0
+servers:
+- url: http://localhost:8080
+paths:
+  /api/clientes:
+    get:
+      summary: Listar clientes
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items: &id001
+                  $ref: '#/components/schemas/Cliente'
+        '500': &id002
+          description: Error JSON
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                  error:
+                    type: string
+    post:
+      summary: Crear cliente
+      requestBody: &id003
+        required: true
+        content:
+          application/json:
+            schema: *id001
+      responses:
+        '201':
+          description: Correcto
+          content:
+            application/json:
+              schema: *id001
+        '400': *id002
+        '409': *id002
+        '500': *id002
+  /api/clientes/{id}:
+    parameters:
+    - &id004
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    get:
+      summary: Consultar cliente
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema: *id001
+        '404': *id002
+    put:
+      summary: Actualizar cliente
+      requestBody: *id003
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema: *id001
+        '400': *id002
+        '404': *id002
+        '409': *id002
+    delete:
+      summary: Eliminar cliente
+      responses:
+        '204':
+          description: Eliminado
+        '404': *id002
+  /api/integraciones/planes:
+    get:
+      summary: Consultar planes vía REST
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '502': *id002
+  /api/integraciones/productos/{id}:
+    get:
+      summary: Consultar producto vía SOAP
+      parameters:
+      - *id004
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  nombre:
+                    type: string
+        '400': *id002
+        '502': *id002
+  /health/live:
+    get:
+      responses:
+        '200':
+          description: Proceso disponible
+  /health/ready:
+    get:
+      responses:
+        '200':
+          description: Base disponible
+        '503':
+          description: Base no disponible
+  /metrics:
+    get:
+      responses:
+        '200':
+          description: Métricas Prometheus
+          content:
+            text/plain:
+              schema:
+                type: string
+components:
+  schemas:
+    Cliente:
+      type: object
+      required:
+      - nombre
+      - email
+      - pais
+      properties:
+        id:
+          type: integer
+          format: int64
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 150
+        pais:
+          type: string
+          pattern: ^[A-Za-z]{2}$

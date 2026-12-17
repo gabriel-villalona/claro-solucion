@@ -1,0 +1,43 @@
+openapi: 3.0.3
+info:
+  title: Productos SOAP — transporte HTTP
+  version: 1.0.0
+  description: Descripción HTTP orientativa; el contrato SOAP autoritativo es /soap/productos?wsdl.
+servers:
+- url: http://localhost:8082
+paths:
+  /soap/productos:
+    post:
+      summary: GetProduct SOAP 1.1
+      requestBody:
+        required: true
+        content:
+          text/xml:
+            schema:
+              type: string
+            example: <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><GetProduct
+              xmlns="urn:claro:productos"><id>1</id></GetProduct></soap:Body></soap:Envelope>
+      responses:
+        '200':
+          description: Respuesta SOAP XML
+          content:
+            text/xml:
+              schema:
+                type: string
+        '500':
+          description: SOAP Fault
+    get:
+      summary: Obtener WSDL
+      parameters:
+      - name: wsdl
+        in: query
+        schema:
+          type: string
+        allowEmptyValue: true
+      responses:
+        '200':
+          description: WSDL XML
+          content:
+            text/xml:
+              schema:
+                type: string

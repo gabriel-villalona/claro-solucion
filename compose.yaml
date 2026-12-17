@@ -1,0 +1,106 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: clientes
+      POSTGRES_USER: clientes
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-clientes_local}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clientes -d clientes"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  clientes-1: &clientes
+    image: claro-clientes:1.0.0
+    build:
+      context: .
+      dockerfile: api-clientes/Dockerfile
+    environment: &client_env
+      DB_URL: jdbc:postgresql://postgres:5432/clientes
+      DB_USER: clientes
+      DB_PASSWORD: ${DB_PASSWORD:-clientes_local}
+      PLANES_URL: http://planes:8080
+      PRODUCTOS_URL: http://productos:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+  clientes-2:
+    <<: *clientes
+  clientes-3:
+    <<: *clientes
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["8080:80"]
+    volumes:
+      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [clientes-1, clientes-2, clientes-3]
+    restart: unless-stopped
+  planes:
+    build:
+      context: .
+      dockerfile: api-planes/Dockerfile
+    ports: ["8081:8080"]
+    restart: unless-stopped
+  productos:
+    build:
+      context: .
+      dockerfile: soap-productos/Dockerfile
+    ports: ["8082:8080"]
+    restart: unless-stopped
+  swagger-ui:
+    image: swaggerapi/swagger-ui:v5.18.2
+    ports: ["127.0.0.1:8090:8080"]
+    environment:
+      URLS: '[{"url":"http://localhost:8080/openapi.yaml","name":"Clientes"},{"url":"http://localhost:8081/openapi.yaml","name":"Planes"},{"url":"http://localhost:8082/openapi.yaml","name":"Productos SOAP (HTTP)"}]'
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    environment:
+      DATA_SOURCE_URI: postgres:5432/clientes?sslmode=disable
+      DATA_SOURCE_USER: clientes
+      DATA_SOURCE_PASS: ${DB_PASSWORD:-clientes_local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+  loki:
+    image: grafana/loki:3.2.1
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    volumes:
+      - ./infra/observability/loki.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+  alloy:
+    image: grafana/alloy:v1.5.1
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./infra/observability/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    depends_on: [loki]
+  grafana:
+    image: grafana/grafana:11.3.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin_local}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus, loki]
+volumes:
+  postgres_data:
+  prometheus_data:
+  loki_data:
+  grafana_data:
+  alloy_data:

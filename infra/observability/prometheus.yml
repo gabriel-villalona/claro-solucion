@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: clientes
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["clientes-1:8080", "clientes-2:8080", "clientes-3:8080"]
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]

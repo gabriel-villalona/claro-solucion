@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: Clientes
+    orgId: 1
+    folder: Clientes
+    type: file
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards
