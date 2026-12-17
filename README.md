@@ -1,10 +1,13 @@
 # API de clientes, planes REST y productos SOAP
 
-Repositorio de **tres aplicaciones Java en un proyecto Maven multimódulo**: API de clientes (Jersey), proveedor externo simulado de planes REST (Jersey) y proveedor externo simulado de productos SOAP 1.1. No se usa Spring Boot ni Quarkus. Lombok genera el constructor del servicio de clientes y el modelo de planes.
+Repositorio de **tres aplicaciones Java en un proyecto Maven multimódulo**: API de clientes (Jersey), proveedor externo simulado de planes REST (Jersey) y proveedor externo simulado de productos SOAP 1.1. Incluye además una **consola web de pruebas** (`frontend/`), colecciones de **Postman** y un proyecto de **SoapUI**. No se usa Spring Boot ni Quarkus. Lombok genera el constructor del servicio de clientes y el modelo de planes.
 
 ```mermaid
 flowchart TB
-    U["Cliente HTTP / Swagger"] -->|":8080"| N["Nginx: balanceador"]
+    F["Consola web :8083"] --> N
+    F -->|"REST"| R
+    F -->|"SOAP 1.1"| S
+    U["Cliente HTTP / Swagger / Postman"] -->|":8080"| N["Nginx: balanceador"]
     N --> C["API Clientes: 3 instancias"]
     C --> P[("PostgreSQL")]
     C -->|"REST"| R["API Planes :8081"]
@@ -21,6 +24,10 @@ claro-solucion/
 ├── api-clientes/              # CRUD, clientes externos, unitarias e integración
 ├── api-planes/                # Servicio REST externo simulado
 ├── soap-productos/            # Servicio SOAP externo simulado y WSDL
+├── frontend/                  # Consola web de pruebas (HTML/JS sin compilación, servida por Nginx)
+├── docs/PAYLOADS.md           # Catálogo de payloads y respuestas esperadas
+├── pruebas/postman/           # Colección y entorno de Postman (REST + SOAP básico)
+├── pruebas/soapui/            # Proyecto SoapUI del servicio SOAP (TestSuite + MockService)
 ├── infra/nginx/               # Balanceador
 ├── infra/observability/       # Prometheus, Grafana, Loki y Alloy
 ├── sql/                       # Esquema y datos iniciales
@@ -29,7 +36,7 @@ claro-solucion/
 
 ## Inicio con Docker
 
-Requiere Docker con Compose, puertos 8080, 8081, 8082, 8090, 3000 y 9090 disponibles y acceso para descargar dependencias e imágenes.
+Requiere Docker con Compose, puertos 8080, 8081, 8082, 8083, 8090, 3000 y 9090 disponibles y acceso para descargar dependencias e imágenes.
 
 ```bash
 docker compose up --build -d
@@ -39,7 +46,7 @@ curl -i http://localhost:8081/api/planes
 curl -i 'http://localhost:8082/soap/productos?wsdl'
 ```
 
-Nginx está en `8080`; planes en `8081`; productos en `8082`. Cada servicio Java escucha 8080 dentro de su contenedor. `sql/01-schema.sql` y `sql/02-seed.sql` se ejecutan automáticamente solo al crear un volumen PostgreSQL nuevo. `docker compose down` conserva los datos; `docker compose down -v` elimina datos y volúmenes de observabilidad. Si ya existe un volumen y se cambia la contraseña de entorno, es necesario actualizar también la contraseña almacenada en PostgreSQL.
+Nginx está en `8080`; planes en `8081`; productos en `8082`; la consola web de pruebas en http://localhost:8083. Cada servicio Java escucha 8080 dentro de su contenedor. `sql/01-schema.sql` y `sql/02-seed.sql` se ejecutan automáticamente solo al crear un volumen PostgreSQL nuevo. `docker compose down` conserva los datos; `docker compose down -v` elimina datos y volúmenes de observabilidad. Si ya existe un volumen y se cambia la contraseña de entorno, es necesario actualizar también la contraseña almacenada en PostgreSQL.
 
 ## Operaciones y demostración
 
@@ -50,6 +57,7 @@ curl -i http://localhost:8080/api/clientes/1
 curl -i -X PUT http://localhost:8080/api/clientes/1 -H 'Content-Type: application/json' -d '{"nombre":"Ana P. Pérez","email":"ana@example.com","pais":"DO"}'
 curl -i -X DELETE http://localhost:8080/api/clientes/1
 curl -i http://localhost:8080/api/integraciones/planes
+curl -i http://localhost:8081/api/planes/1
 curl -i http://localhost:8080/api/integraciones/productos/1
 ```
 
@@ -97,7 +105,20 @@ Swagger UI: http://localhost:8090 — selector de las tres descripciones.
 mvn clean verify
 ```
 
-La API de clientes contiene pruebas unitarias con JUnit y Mockito y pruebas de integración que inician Jersey, emplean H2 en memoria en modo PostgreSQL y simulan los proveedores REST/SOAP por HTTP. H2 no reemplaza una prueba de integración real contra PostgreSQL; ejecutar el CRUD con Compose también. Las imágenes se compilan con Maven dentro de Dockerfile; Docker omite tests en la construcción, por lo que deben ejecutarse aparte.
+Hay 75 pruebas con JUnit 5 y Mockito en los tres módulos:
+
+- **api-clientes (46):** pruebas unitarias del servicio, los recursos REST, el cliente HTTP externo y el mapeo de errores, con `ClienteRepository`, `ClienteService`, `ExternalClient` y `HttpClient` simulados con Mockito. También pruebas de integración que inician Jersey, usan H2 en memoria en modo PostgreSQL y simulan los proveedores REST/SOAP por HTTP.
+- **api-planes (12):** `PlanesResource` con `PlanCatalog` simulado, más el catálogo.
+- **soap-productos (17):** `SoapProcessor` con `ProductoCatalog` simulado (respuestas, faults, sobres inválidos y XXE), más el catálogo.
+
+H2 no reemplaza una prueba contra PostgreSQL real; para eso ejecute el CRUD con Compose. Las imágenes se compilan con Maven dentro del Dockerfile y Docker omite los tests en la construcción, por lo que deben ejecutarse aparte.
+
+### Pruebas de API
+
+- **Payloads:** [docs/PAYLOADS.md](docs/PAYLOADS.md) describe cada solicitud válida e inválida con su respuesta esperada.
+- **Postman:** importe `pruebas/postman/claro-apis.postman_collection.json` y el entorno `claro-local.postman_environment.json`. Desde la terminal: `npx newman run pruebas/postman/claro-apis.postman_collection.json -e pruebas/postman/claro-local.postman_environment.json`.
+- **SoapUI:** importe `pruebas/soapui/claro-productos-soapui-project.xml`. Incluye el TestSuite *Productos - Pruebas funcionales* y el MockService `ProductosMock` (puerto 8088) para probar sin el servicio real.
+- **Consola web:** http://localhost:8083. Tiene CRUD de clientes, integraciones, planes, un editor de sobres SOAP y la pestaña **Escenarios**, que ejecuta 20 casos con su estado esperado. Las URLs de los servicios se pueden cambiar en la parte superior y se guardan en el navegador.
 
 ## Observabilidad
 
@@ -109,4 +130,11 @@ Alloy accede al socket de Docker con privilegios elevados aunque se monte en mod
 
 ## Estado de validación
 
-El entorno de generación no dispone de Maven, compilador Java ni Docker. La compilación, pruebas, Swagger UI, llamadas externas, balanceo e infraestructura deben ejecutarse en un entorno compatible. Las configuraciones se revisaron estáticamente; no se afirma que se hayan ejecutado.
+Verificado con JDK 25 y Maven 3.9.9 (el código compila para Java 21):
+
+- `mvn clean verify`: 75 pruebas, todas correctas.
+- Los tres JAR se ejecutaron localmente (clientes sobre H2). La colección de Postman pasó completa con Newman: 44 solicitudes, 83 aserciones.
+- Los 11 pasos del proyecto SoapUI se reprodujeron contra el servicio real con el estado y contenido esperados. SoapUI no se ejecutó directamente.
+- La consola web se probó en Chrome headless: 20 de 20 escenarios correctos.
+
+No se ejecutó Docker Compose, Kubernetes ni la observabilidad. Tampoco se probaron PostgreSQL real ni el balanceo.

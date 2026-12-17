@@ -16,13 +16,53 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
-                  properties:
-                    id:
-                      type: integer
-                    nombre:
-                      type: string
-                    precioMensual:
-                      type: number
-                    moneda:
-                      type: string
+                  $ref: '#/components/schemas/Plan'
+  /api/planes/{id}:
+    get:
+      summary: Obtener un plan
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+        '400':
+          description: Id no positivo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Plan no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Plan:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        precioMensual:
+          type: number
+        moneda:
+          type: string
+    Error:
+      type: object
+      properties:
+        status:
+          type: integer
+        error:
+          type: string

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claro · Consola de pruebas de APIs</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">◎</span>
+    <div>
+      <h1>Consola de pruebas</h1>
+      <p>Clientes REST · Planes REST · Productos SOAP</p>
+    </div>
+  </div>
+  <form id="config" class="config" autocomplete="off">
+    <label>Clientes <input name="clientes" type="url" required></label>
+    <label>Planes <input name="planes" type="url" required></label>
+    <label>Productos <input name="productos" type="url" required></label>
+    <button type="button" id="check-health" class="ghost">Verificar servicios</button>
+  </form>
+  <ul id="health" class="health" aria-live="polite"></ul>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="clientes">Clientes</button>
+  <button role="tab" aria-selected="false" data-tab="integraciones">Integraciones</button>
+  <button role="tab" aria-selected="false" data-tab="planes">Planes</button>
+  <button role="tab" aria-selected="false" data-tab="soap">Productos SOAP</button>
+  <button role="tab" aria-selected="false" data-tab="escenarios">Escenarios</button>
+</nav>
+
+<main class="layout">
+  <section class="workspace">
+
+    <!-- CLIENTES -->
+    <div class="panel" data-panel="clientes">
+      <div class="panel-head">
+        <h2>Clientes</h2>
+        <button id="clientes-refresh" class="ghost">Recargar lista</button>
+      </div>
+      <form id="cliente-form" class="card form-grid" novalidate>
+        <input type="hidden" name="id">
+        <label>Nombre <input name="nombre" maxlength="200" placeholder="Ana Pérez"></label>
+        <label>Correo <input name="email" placeholder="ana@example.com"></label>
+        <label>País (ISO-2) <input name="pais" maxlength="5" placeholder="DO"></label>
+        <div class="form-actions">
+          <button type="submit" id="cliente-submit">Crear cliente</button>
+          <button type="button" id="cliente-cancel" class="ghost" hidden>Cancelar edición</button>
+          <span class="hint">La validación la hace el servidor: envíe datos inválidos para ver el 400.</span>
+        </div>
+      </form>
+      <div class="card">
+        <table class="data">
+          <thead><tr><th>Id</th><th>Nombre</th><th>Correo</th><th>País</th><th></th></tr></thead>
+          <tbody id="clientes-body"><tr><td colspan="5" class="muted">Sin datos. Pulse “Recargar lista”.</td></tr></tbody>
+        </table>
+      </div>
+      <form id="cliente-buscar" class="card inline">
+        <label>Buscar por id <input name="id" placeholder="1"></label>
+        <button type="submit" class="ghost">GET /api/clientes/{id}</button>
+      </form>
+    </div>
+
+    <!-- INTEGRACIONES -->
+    <div class="panel" data-panel="integraciones" hidden>
+      <div class="panel-head"><h2>Integraciones de la API de clientes</h2></div>
+      <p class="lead">La API de clientes llama a los proveedores y responde en JSON. Un fallo del proveedor se traduce en <code>502</code>.</p>
+      <div class="card inline">
+        <button id="int-planes">GET /api/integraciones/planes</button>
+      </div>
+      <div class="cards" id="int-planes-out"></div>
+      <form id="int-producto" class="card inline">
+        <label>Id de producto <input name="id" value="1"></label>
+        <button type="submit">GET /api/integraciones/productos/{id}</button>
+        <span class="hint">Pruebe 1, 2, 99 (502) o 0 (400).</span>
+      </form>
+    </div>
+
+    <!-- PLANES -->
+    <div class="panel" data-panel="planes" hidden>
+      <div class="panel-head"><h2>API de planes (directa)</h2></div>
+      <div class="card inline">
+        <button id="planes-all">GET /api/planes</button>
+        <form id="planes-one" class="inline">
+          <label>Id <input name="id" value="1"></label>
+          <button type="submit" class="ghost">GET /api/planes/{id}</button>
+        </form>
+      </div>
+      <div class="cards" id="planes-out"></div>
+    </div>
+
+    <!-- SOAP -->
+    <div class="panel" data-panel="soap" hidden>
+      <div class="panel-head">
+        <h2>Servicio SOAP de productos</h2>
+        <button id="soap-wsdl" class="ghost">Ver WSDL</button>
+      </div>
+      <div class="card">
+        <div class="inline">
+          <label>Plantilla
+            <select id="soap-template">
+              <option value="1">GetProduct id 1</option>
+              <option value="2">GetProduct id 2</option>
+              <option value="99">Producto inexistente (Fault)</option>
+              <option value="abc">Id no numérico (Fault)</option>
+              <option value="nons">Sin namespace (Fault)</option>
+            </select>
+          </label>
+          <label>SOAPAction <input id="soap-action" value='"urn:claro:productos/GetProduct"'></label>
+        </div>
+        <textarea id="soap-body" spellcheck="false" rows="12"></textarea>
+        <div class="form-actions">
+          <button id="soap-send">POST /soap/productos</button>
+          <span class="hint">El sobre se envía tal cual; puede editarlo para probar otros casos.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ESCENARIOS -->
+    <div class="panel" data-panel="escenarios" hidden>
+      <div class="panel-head">
+        <h2>Escenarios de prueba</h2>
+        <button id="run-all">Ejecutar todos</button>
+      </div>
+      <p class="lead">Payloads de <code>docs/PAYLOADS.md</code> con el estado esperado. Los escenarios de CRUD usan un correo único por ejecución.</p>
+      <div id="scenario-summary" class="summary" hidden></div>
+      <div class="card">
+        <table class="data">
+          <thead><tr><th>Escenario</th><th>Solicitud</th><th>Esperado</th><th>Obtenido</th><th></th></tr></thead>
+          <tbody id="scenarios-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <aside class="inspector">
+    <div class="panel-head">
+      <h2>Última respuesta</h2>
+      <button id="clear-log" class="ghost small">Limpiar historial</button>
+    </div>
+    <div id="response" class="response empty">Aún no se ha enviado ninguna solicitud.</div>
+    <h3>Historial</h3>
+    <ol id="log" class="log"></ol>
+  </aside>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,3 +1,0 @@
-package do.claro.planes;
-import java.net.URI;import org.glassfish.jersey.grizzly2.httpserver.GrizzlyHttpServerFactory;import org.glassfish.jersey.server.ResourceConfig;import org.glassfish.jersey.jackson.JacksonFeature;
-public class Main {public static void main(String[] args) throws Exception {var config=new ResourceConfig().register(PlanesResource.class).register(DocsResource.class).register(CorsFilter.class).register(JacksonFeature.class);var server=GrizzlyHttpServerFactory.createHttpServer(URI.create("http://0.0.0.0:8080/"),config);Runtime.getRuntime().addShutdownHook(new Thread(server::shutdownNow));Thread.currentThread().join();}}
